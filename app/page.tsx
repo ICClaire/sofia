@@ -720,12 +720,26 @@ export default function Home() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
+            className="relative"
             style={{
               animation: ticketLightboxClosing
                 ? "lightboxZoomOut 0.3s ease forwards"
                 : "lightboxZoomIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
             }}
           >
+            <button
+              onClick={() => {
+                setTicketLightboxClosing(true);
+                setTimeout(() => {
+                  setTicketLightbox(false);
+                  setTicketLightboxClosing(false);
+                }, 300);
+              }}
+              className="absolute -top-4 -right-4 w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-xl hover:bg-white/40 transition-colors cursor-pointer"
+              style={{ zIndex: 10 }}
+            >
+              &times;
+            </button>
             <Image
               src="/album/ticket.png"
               alt="Ticket"

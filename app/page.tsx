@@ -68,6 +68,7 @@ export default function Home() {
     if (loading) return;
     audioRef.current = new Audio("/bg.mp3");
     audioRef.current.loop = true;
+    audioRef.current.volume = 0.3;
 
     const startMusic = () => {
       audioRef.current?.play();
@@ -157,9 +158,10 @@ export default function Home() {
   };
 
   useEffect(() => {
-    if (loading) return;
-    setScrollReady(true);
-  }, [loading]);
+    if (envelopeOpen) {
+      setScrollReady(true);
+    }
+  }, [envelopeOpen]);
 
   useEffect(() => {
     if (envelopeOpen) {

@@ -8,7 +8,7 @@ const gaegu = Gaegu({
 });
 
 export const metadata: Metadata = {
-  title: "Site",
+  title: "Sofia",
   description: "",
 };
 

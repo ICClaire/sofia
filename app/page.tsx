@@ -22,6 +22,11 @@ export default function Home() {
   const [ticketReady, setTicketReady] = useState(false);
   const [ticketLightbox, setTicketLightbox] = useState(false);
   const [ticketLightboxClosing, setTicketLightboxClosing] = useState(false);
+  const [phoneBuzzing, setPhoneBuzzing] = useState(false);
+  const [phoneLightbox, setPhoneLightbox] = useState(false);
+  const [phoneLightboxClosing, setPhoneLightboxClosing] = useState(false);
+  const [chatState, setChatState] = useState<"initial" | "said-yes" | "friend-replied" | "said-no">("initial");
+  const [booHooVisible, setBooHooVisible] = useState(false);
   const [coinScreenPos, setCoinScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [coinOffset, setCoinOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -153,6 +158,7 @@ export default function Home() {
         }, 500);
 
         setTimeout(() => setTicketVisible(true), 900);
+        setTimeout(() => setPhoneBuzzing(true), 1500);
       }
     }
   };
@@ -185,10 +191,23 @@ export default function Home() {
     }
   }, [cardAnimDone]);
 
+  useEffect(() => {
+    if (chatState === "said-yes") {
+      const timer = setTimeout(() => setChatState("friend-replied"), 1800);
+      return () => clearTimeout(timer);
+    }
+  }, [chatState]);
+
   const handleCardClick = (e: React.MouseEvent) => {
     if (!cardAnimDone || lightboxOpen) return;
     e.stopPropagation();
     setLightboxOpen(true);
+  };
+
+  const handlePhoneClick = () => {
+    if (!phoneBuzzing || phoneLightbox) return;
+    setPhoneBuzzing(false);
+    setPhoneLightbox(true);
   };
 
   const handleLightboxClose = () => {
@@ -365,7 +384,7 @@ export default function Home() {
               draggable={false}
               unoptimized
             />
-            {envelopeOpen && !coinInserted && coinOffset.x === 0 && coinOffset.y === 0 && !cardAnimDone && (
+            {envelopeOpen && !coinInserted && coinOffset.x === 0 && coinOffset.y === 0 && (
               <span
                 className="absolute -bottom-7 left-1/2 -translate-x-1/2 text-sm text-[#4a5a2a] whitespace-nowrap"
                 style={{ animation: "pulse 2s ease-in-out infinite" }}
@@ -546,88 +565,145 @@ export default function Home() {
           transition: "opacity 0.8s ease",
         }}
       >
-        <div className="flex flex-col items-center gap-16">
-          {/* Coin slot */}
-          <div ref={coinSlotRef} className="flex flex-col items-center gap-3">
-            <svg width="180" height="250" viewBox="0 0 180 250">
-              {/* Back plate shadow */}
-              <rect x="14" y="14" width="156" height="228" rx="18" fill="#a89e8e" opacity="0.4" />
-              {/* Back plate */}
-              <rect x="8" y="6" width="164" height="228" rx="18" fill="#c8bda8" stroke="#b0a590" strokeWidth="2.5" />
-              {/* Inner plate */}
-              <rect x="22" y="20" width="136" height="200" rx="14" fill="#d9d0bc" stroke="#c4b8a2" strokeWidth="1.5" />
-              {/* Shine */}
-              <rect x="28" y="26" width="124" height="50" rx="10" fill="white" opacity="0.12" />
-              {/* Slot surround */}
-              <rect x="42" y="92" width="96" height="36" rx="8" fill="#b8ae98" stroke="#a09680" strokeWidth="1.5" />
-              {/* Slot opening */}
-              <rect x="50" y="102" width="80" height="12" rx="6" fill="#1a1a1a" />
-              <rect x="54" y="105" width="72" height="6" rx="3" fill="#0a0a0a" />
-              {/* Slot inner highlight */}
-              <rect x="54" y="102" width="72" height="3" rx="1.5" fill="white" opacity="0.08" />
-              {/* Down arrow guide */}
-              <path d="M90 148 L80 162 L100 162 Z" fill="#a09680" opacity="0.5" />
-              <path d="M90 166 L83 177 L97 177 Z" fill="#a09680" opacity="0.3" />
-              {/* Corner screws */}
-              <circle cx="40" cy="40" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
-              <line x1="37" y1="40" x2="43" y2="40" stroke="#968c76" strokeWidth="1" />
-              <line x1="40" y1="37" x2="40" y2="43" stroke="#968c76" strokeWidth="1" />
-              <circle cx="140" cy="40" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
-              <line x1="137" y1="40" x2="143" y2="40" stroke="#968c76" strokeWidth="1" />
-              <line x1="140" y1="37" x2="140" y2="43" stroke="#968c76" strokeWidth="1" />
-              <circle cx="40" cy="200" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
-              <line x1="37" y1="200" x2="43" y2="200" stroke="#968c76" strokeWidth="1" />
-              <line x1="40" y1="197" x2="40" y2="203" stroke="#968c76" strokeWidth="1" />
-              <circle cx="140" cy="200" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
-              <line x1="137" y1="200" x2="143" y2="200" stroke="#968c76" strokeWidth="1" />
-              <line x1="140" y1="197" x2="140" y2="203" stroke="#968c76" strokeWidth="1" />
-            </svg>
-            {!coinInserted && (
-              <span
-                className="text-[#4a5a2a] text-sm"
-                style={{ animation: "pulse 2s ease-in-out infinite" }}
-              >
-                insert coin
-              </span>
-            )}
-          </div>
+        <div className="flex items-start justify-center gap-12">
+          <div className="flex flex-col items-center gap-16">
+            {/* Coin slot */}
+            <div ref={coinSlotRef} className="flex flex-col items-center gap-3">
+              <svg width="180" height="250" viewBox="0 0 180 250">
+                {/* Back plate shadow */}
+                <rect x="14" y="14" width="156" height="228" rx="18" fill="#a89e8e" opacity="0.4" />
+                {/* Back plate */}
+                <rect x="8" y="6" width="164" height="228" rx="18" fill="#c8bda8" stroke="#b0a590" strokeWidth="2.5" />
+                {/* Inner plate */}
+                <rect x="22" y="20" width="136" height="200" rx="14" fill="#d9d0bc" stroke="#c4b8a2" strokeWidth="1.5" />
+                {/* Shine */}
+                <rect x="28" y="26" width="124" height="50" rx="10" fill="white" opacity="0.12" />
+                {/* Slot surround */}
+                <rect x="42" y="92" width="96" height="36" rx="8" fill="#b8ae98" stroke="#a09680" strokeWidth="1.5" />
+                {/* Slot opening */}
+                <rect x="50" y="102" width="80" height="12" rx="6" fill="#1a1a1a" />
+                <rect x="54" y="105" width="72" height="6" rx="3" fill="#0a0a0a" />
+                {/* Slot inner highlight */}
+                <rect x="54" y="102" width="72" height="3" rx="1.5" fill="white" opacity="0.08" />
+                {/* Down arrow guide */}
+                <path d="M90 148 L80 162 L100 162 Z" fill="#a09680" opacity="0.5" />
+                <path d="M90 166 L83 177 L97 177 Z" fill="#a09680" opacity="0.3" />
+                {/* Corner screws */}
+                <circle cx="40" cy="40" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
+                <line x1="37" y1="40" x2="43" y2="40" stroke="#968c76" strokeWidth="1" />
+                <line x1="40" y1="37" x2="40" y2="43" stroke="#968c76" strokeWidth="1" />
+                <circle cx="140" cy="40" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
+                <line x1="137" y1="40" x2="143" y2="40" stroke="#968c76" strokeWidth="1" />
+                <line x1="140" y1="37" x2="140" y2="43" stroke="#968c76" strokeWidth="1" />
+                <circle cx="40" cy="200" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
+                <line x1="37" y1="200" x2="43" y2="200" stroke="#968c76" strokeWidth="1" />
+                <line x1="40" y1="197" x2="40" y2="203" stroke="#968c76" strokeWidth="1" />
+                <circle cx="140" cy="200" r="6" fill="#c0b6a0" stroke="#a89e88" strokeWidth="1.2" />
+                <line x1="137" y1="200" x2="143" y2="200" stroke="#968c76" strokeWidth="1" />
+                <line x1="140" y1="197" x2="140" y2="203" stroke="#968c76" strokeWidth="1" />
+              </svg>
+              {!coinInserted && (
+                <span
+                  className="text-[#4a5a2a] text-sm"
+                  style={{ animation: "pulse 2s ease-in-out infinite" }}
+                >
+                  insert coin
+                </span>
+              )}
+            </div>
 
-          {/* Printer output */}
-          <div className="flex flex-col items-center relative">
-            {/* Printer slit - on top */}
-            <svg width="320" height="20" viewBox="0 0 320 20" className="relative" style={{ zIndex: 2 }}>
-              <rect x="10" y="2" width="300" height="16" rx="4" fill="#666" stroke="#555" strokeWidth="1.5" />
-              <rect x="16" y="6" width="288" height="8" rx="3" fill="#333" />
-              <rect x="16" y="6" width="288" height="3" rx="2" fill="white" opacity="0.08" />
-            </svg>
-            {/* Ticket sliding out from behind slit */}
-            <div
-              className="relative -mt-1 overflow-hidden"
-              onClick={() => ticketReady && setTicketLightbox(true)}
-              style={{
-                width: 300,
-                height: ticketVisible ? 320 : 0,
-                zIndex: 1,
-                cursor: ticketReady ? "pointer" : "default",
-              }}
-            >
+            {/* Printer output */}
+            <div className="flex flex-col items-center relative">
+              {/* Printer slit - on top */}
+              <svg width="320" height="20" viewBox="0 0 320 20" className="relative" style={{ zIndex: 2 }}>
+                <rect x="10" y="2" width="300" height="16" rx="4" fill="#666" stroke="#555" strokeWidth="1.5" />
+                <rect x="16" y="6" width="288" height="8" rx="3" fill="#333" />
+                <rect x="16" y="6" width="288" height="3" rx="2" fill="white" opacity="0.08" />
+              </svg>
+              {/* Ticket sliding out from behind slit */}
               <div
+                className="relative -mt-1 overflow-hidden"
+                onClick={() => ticketReady && setTicketLightbox(true)}
                 style={{
-                  animation: ticketVisible ? "ticketSlide 3s linear forwards" : "none",
-                  transform: ticketVisible ? undefined : "translateY(-100%)",
+                  width: 300,
+                  height: ticketVisible ? 320 : 0,
+                  zIndex: 1,
+                  cursor: ticketReady ? "pointer" : "default",
                 }}
               >
-                <Image
-                  src="/album/ticket.png"
-                  alt="Ticket"
-                  width={400}
-                  height={300}
-                  className="h-auto object-cover"
-                  style={{ transform: "rotate(90deg)", transformOrigin: "center center", marginTop: 85, marginBottom: 85 }}
-                  unoptimized
-                />
+                <div
+                  style={{
+                    animation: ticketVisible ? "ticketSlide 3s linear forwards" : "none",
+                    transform: ticketVisible ? undefined : "translateY(-100%)",
+                  }}
+                >
+                  <Image
+                    src="/album/ticket.png"
+                    alt="Ticket"
+                    width={400}
+                    height={300}
+                    className="h-auto object-cover"
+                    style={{ transform: "rotate(90deg)", transformOrigin: "center center", marginTop: 85, marginBottom: 85 }}
+                    unoptimized
+                  />
+                </div>
               </div>
             </div>
+          </div>
+
+          {/* Phone */}
+          <div
+            className="flex flex-col items-center gap-3 mt-4"
+            onClick={handlePhoneClick}
+            style={{
+              cursor: phoneBuzzing ? "pointer" : "default",
+              animation: phoneBuzzing ? "phoneBuzz 1.5s ease-in-out infinite" : "none",
+              opacity: coinInserted ? 1 : 0,
+              transition: "opacity 0.6s ease",
+            }}
+          >
+            <svg width="120" height="240" viewBox="0 0 120 240">
+              {/* Phone body */}
+              <rect x="2" y="2" width="116" height="236" rx="18" fill="#1c1c1e" stroke="#333" strokeWidth="1.5" />
+              {/* Inner bezel */}
+              <rect x="6" y="6" width="108" height="228" rx="15" fill="#2c2c2e" />
+              {/* Screen */}
+              <rect x="8" y="28" width="104" height="196" rx="3" fill={phoneBuzzing ? "#0a0a12" : "#000"} />
+              {/* Screen glow when buzzing */}
+              {phoneBuzzing && (
+                <>
+                  <rect x="8" y="28" width="104" height="196" rx="3" fill="#D5E897" opacity="0.08" />
+                  {/* Notification bar */}
+                  <rect x="16" y="80" width="88" height="52" rx="10" fill="#fff" opacity="0.08" />
+                  <rect x="24" y="88" width="12" height="12" rx="6" fill="#D5E897" opacity="0.5" />
+                  <rect x="42" y="89" width="50" height="4" rx="2" fill="#fff" opacity="0.2" />
+                  <rect x="42" y="97" width="36" height="3" rx="1.5" fill="#fff" opacity="0.1" />
+                  {/* Time */}
+                  <text x="60" y="52" textAnchor="middle" fill="#fff" opacity="0.4" fontSize="14" fontFamily="sans-serif">9:41</text>
+                </>
+              )}
+              {/* Dynamic island */}
+              <rect x="38" y="12" width="44" height="12" rx="6" fill="#000" />
+              <circle cx="68" cy="18" r="3" fill="#1a1a2e" />
+              <circle cx="68" cy="18" r="1.5" fill="#2a2a4e" opacity="0.6" />
+              {/* Home indicator */}
+              <rect x="40" y="230" width="40" height="4" rx="2" fill="#555" />
+              {/* Side button - power */}
+              <rect x="117" y="58" width="3" height="22" rx="1.5" fill="#333" />
+              {/* Volume buttons */}
+              <rect x="0" y="52" width="3" height="14" rx="1.5" fill="#333" />
+              <rect x="0" y="72" width="3" height="14" rx="1.5" fill="#333" />
+              {/* Silent switch */}
+              <rect x="0" y="40" width="3" height="6" rx="1.5" fill="#333" />
+            </svg>
+            {phoneBuzzing && (
+              <span
+                className="text-[#4a5a2a] text-sm whitespace-nowrap"
+                style={{ animation: "pulse 2s ease-in-out infinite" }}
+              >
+                tap to check
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -698,7 +774,240 @@ export default function Home() {
         </svg>
       </div>
 
-      {/* Lightbox */}
+      {/* Phone Lightbox - Chat */}
+      {phoneLightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          onClick={() => {
+            setPhoneLightboxClosing(true);
+            setTimeout(() => {
+              setPhoneLightbox(false);
+              setPhoneLightboxClosing(false);
+            }, 300);
+          }}
+          style={{
+            backgroundColor: "rgba(0, 0, 0, 0.85)",
+            backdropFilter: "blur(12px)",
+            animation: phoneLightboxClosing
+              ? "lightboxFadeOut 0.3s ease forwards"
+              : "lightboxFadeIn 0.3s ease forwards",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex flex-col"
+            style={{
+              width: "min(380px, 85vw)",
+              aspectRatio: "9 / 19.5",
+              background: "#000",
+              borderRadius: 32,
+              border: "3px solid #333",
+              overflow: "hidden",
+              animation: phoneLightboxClosing
+                ? "lightboxZoomOut 0.3s ease forwards"
+                : "lightboxZoomIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
+            }}
+          >
+            {/* Status bar */}
+            <div className="flex items-center justify-between px-6 pt-3 pb-1" style={{ fontFamily: "sans-serif" }}>
+              <span className="text-white/50 text-xs">9:41</span>
+              <div className="flex items-center gap-1.5">
+                <svg width="14" height="10" viewBox="0 0 16 12" fill="white" opacity="0.4">
+                  <rect x="0" y="8" width="3" height="4" rx="0.5" />
+                  <rect x="4.5" y="5" width="3" height="7" rx="0.5" />
+                  <rect x="9" y="2" width="3" height="10" rx="0.5" />
+                  <rect x="13" y="0" width="3" height="12" rx="0.5" />
+                </svg>
+                <svg width="22" height="10" viewBox="0 0 24 12" fill="none" stroke="white" opacity="0.4" strokeWidth="1">
+                  <rect x="0.5" y="0.5" width="20" height="11" rx="2" />
+                  <rect x="2" y="2" width="14" height="8" rx="1" fill="white" opacity="0.4" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Chat header */}
+            <div className="flex items-center gap-3 px-4 py-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+              <button
+                onClick={() => {
+                  setPhoneLightboxClosing(true);
+                  setTimeout(() => {
+                    setPhoneLightbox(false);
+                    setPhoneLightboxClosing(false);
+                  }, 300);
+                }}
+                className="text-blue-400 cursor-pointer"
+                style={{ fontFamily: "sans-serif", fontSize: 22, lineHeight: 1 }}
+              >
+                &lsaquo;
+              </button>
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518" }}>
+                bf
+              </div>
+              <div>
+                <p className="text-white text-sm font-medium" style={{ fontFamily: "sans-serif" }}>best friend</p>
+                <p className="text-green-400 text-xs" style={{ fontFamily: "sans-serif" }}>online</p>
+              </div>
+            </div>
+
+            {/* Messages area */}
+            <div className="flex-1 flex flex-col gap-3 px-4 py-4 overflow-y-auto">
+              {/* Friend message */}
+              <div className="flex items-end gap-2">
+                <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>
+                  bf
+                </div>
+                <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "75%" }}>
+                  <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>so do you wanna come or not?</p>
+                </div>
+              </div>
+
+              {/* User "yes" message */}
+              {(chatState === "said-yes" || chatState === "friend-replied") && (
+                <div className="flex justify-end" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="rounded-2xl rounded-br-sm px-3.5 py-2.5" style={{ background: "#D5E897", maxWidth: "75%" }}>
+                    <p className="text-sm font-medium" style={{ color: "#2a3518", fontFamily: "sans-serif" }}>yes</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Typing indicator */}
+              {chatState === "said-yes" && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>
+                    bf
+                  </div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+
+              {/* Friend reply */}
+              {chatState === "friend-replied" && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>
+                    bf
+                  </div>
+                  <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "75%" }}>
+                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>yaaay, see you next Friday!</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Yes / No buttons */}
+            {chatState === "initial" && (
+              <div className="flex justify-center gap-3 px-4 pb-6">
+                <button
+                  onClick={() => setChatState("said-yes")}
+                  className="px-8 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  style={{ background: "#D5E897", color: "#2a3518", fontFamily: "sans-serif" }}
+                >
+                  yes
+                </button>
+                <button
+                  onClick={() => {
+                    setPhoneLightboxClosing(true);
+                    setTimeout(() => {
+                      setPhoneLightbox(false);
+                      setPhoneLightboxClosing(false);
+                      setChatState("said-no");
+                      setBooHooVisible(true);
+                    }, 300);
+                  }}
+                  className="px-8 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontFamily: "sans-serif" }}
+                >
+                  no
+                </button>
+              </div>
+            )}
+
+            {/* Home indicator */}
+            <div className="flex justify-center pb-2">
+              <div className="w-32 h-1 rounded-full bg-white/30" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Boo Hoo Page */}
+      {booHooVisible && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8"
+          style={{
+            background: "#D5E897",
+            animation: "booHooFadeIn 0.5s ease forwards",
+          }}
+        >
+          {/* Broken heart */}
+          <div className="relative" style={{ width: 120, height: 112 }}>
+            {/* Left half */}
+            <svg
+              viewBox="0 0 60 56"
+              className="absolute top-0 left-0"
+              style={{
+                width: 60,
+                height: 56,
+                animation: "heartBreakLeft 1s ease-out 0.3s both",
+              }}
+            >
+              <defs>
+                <clipPath id="leftHeart">
+                  <rect x="0" y="0" width="31" height="56" />
+                </clipPath>
+              </defs>
+              <path
+                d="M30 54 C30 54 2 36 2 17 C2 7 10 0 20 0 C26 0 30 5 30 5 C30 5 34 0 40 0 C50 0 58 7 58 17 C58 36 30 54 30 54Z"
+                fill="#e85a7a"
+                stroke="#d44a6a"
+                strokeWidth="1.5"
+                clipPath="url(#leftHeart)"
+              />
+            </svg>
+            {/* Right half */}
+            <svg
+              viewBox="0 0 60 56"
+              className="absolute top-0 left-0"
+              style={{
+                width: 60,
+                height: 56,
+                animation: "heartBreakRight 1s ease-out 0.3s both",
+              }}
+            >
+              <defs>
+                <clipPath id="rightHeart">
+                  <rect x="29" y="0" width="31" height="56" />
+                </clipPath>
+              </defs>
+              <path
+                d="M30 54 C30 54 2 36 2 17 C2 7 10 0 20 0 C26 0 30 5 30 5 C30 5 34 0 40 0 C50 0 58 7 58 17 C58 36 30 54 30 54Z"
+                fill="#e85a7a"
+                stroke="#d44a6a"
+                strokeWidth="1.5"
+                clipPath="url(#rightHeart)"
+              />
+            </svg>
+          </div>
+
+          <p className="text-[#4a5a2a] text-4xl">boo hoo..</p>
+
+          <button
+            onClick={() => {
+              setBooHooVisible(false);
+              setChatState("initial");
+              setPhoneBuzzing(true);
+            }}
+            className="px-8 py-3 rounded-full text-lg cursor-pointer transition-transform hover:scale-105 active:scale-95"
+            style={{ background: "#4a5a2a", color: "#D5E897" }}
+          >
+            try again
+          </button>
+        </div>
+      )}
+
       {/* Ticket Lightbox */}
       {ticketLightbox && (
         <div

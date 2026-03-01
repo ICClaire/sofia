@@ -22,11 +22,14 @@ export default function Home() {
   const [ticketReady, setTicketReady] = useState(false);
   const [ticketLightbox, setTicketLightbox] = useState(false);
   const [ticketLightboxClosing, setTicketLightboxClosing] = useState(false);
+  const [ticketClicked, setTicketClicked] = useState(false);
   const [phoneBuzzing, setPhoneBuzzing] = useState(false);
   const [phoneLightbox, setPhoneLightbox] = useState(false);
   const [phoneLightboxClosing, setPhoneLightboxClosing] = useState(false);
-  const [chatState, setChatState] = useState<"initial" | "said-yes" | "friend-replied" | "said-no">("initial");
+  const [chatStep, setChatStep] = useState(0);
   const [booHooVisible, setBooHooVisible] = useState(false);
+  const [itineraryLightbox, setItineraryLightbox] = useState(false);
+  const [itineraryLightboxClosing, setItineraryLightboxClosing] = useState(false);
   const [coinScreenPos, setCoinScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [coinOffset, setCoinOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -35,6 +38,8 @@ export default function Home() {
   const coinSlotRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const paperAudioRef = useRef<HTMLAudioElement | null>(null);
+  const phoneAudioRef = useRef<HTMLAudioElement | null>(null);
+  const chatMessagesRef = useRef<HTMLDivElement>(null);
 
   const fullText =
     "Hi Sofia, heres a little gift for your upcoming birthday. Enjoy!";
@@ -158,7 +163,6 @@ export default function Home() {
         }, 500);
 
         setTimeout(() => setTicketVisible(true), 900);
-        setTimeout(() => setPhoneBuzzing(true), 1500);
       }
     }
   };
@@ -191,12 +195,41 @@ export default function Home() {
     }
   }, [cardAnimDone]);
 
+  // Chat step auto-advance
+  // Steps: 0=typing, 1=msg1, 2=typing, 3=msg2, 4=typing, 5=msg3, 6=typing, 7=photo+buttons
+  //        8=user "sure!"+typing, 9=reply text, 10=typing, 11=itinerary photo
   useEffect(() => {
-    if (chatState === "said-yes") {
-      const timer = setTimeout(() => setChatState("friend-replied"), 1800);
+    if (!phoneLightbox) return;
+    const delays: Record<number, number> = {
+      0: 1200, 1: 800, 2: 1500, 3: 800, 4: 2000, 5: 800, 6: 1200,
+      8: 1800, 9: 800, 10: 1200,
+      20: 1500, 21: 800, 22: 1200, 23: 2000,
+    };
+    const delay = delays[chatStep];
+    if (delay !== undefined) {
+      const timer = setTimeout(() => setChatStep((s) => s + 1), delay);
       return () => clearTimeout(timer);
     }
-  }, [chatState]);
+  }, [chatStep, phoneLightbox]);
+
+  // Nah flow → boo hoo page
+  useEffect(() => {
+    if (chatStep === 24 && phoneLightbox) {
+      setPhoneLightboxClosing(true);
+      setTimeout(() => {
+        setPhoneLightbox(false);
+        setPhoneLightboxClosing(false);
+        setBooHooVisible(true);
+      }, 300);
+    }
+  }, [chatStep, phoneLightbox]);
+
+  // Auto-scroll chat
+  useEffect(() => {
+    if (chatMessagesRef.current) {
+      chatMessagesRef.current.scrollTop = chatMessagesRef.current.scrollHeight;
+    }
+  }, [chatStep]);
 
   const handleCardClick = (e: React.MouseEvent) => {
     if (!cardAnimDone || lightboxOpen) return;
@@ -205,8 +238,14 @@ export default function Home() {
   };
 
   const handlePhoneClick = () => {
-    if (!phoneBuzzing || phoneLightbox) return;
-    setPhoneBuzzing(false);
+    if (phoneLightbox) return;
+    if (phoneBuzzing) {
+      setPhoneBuzzing(false);
+      if (phoneAudioRef.current) {
+        phoneAudioRef.current.pause();
+        phoneAudioRef.current.currentTime = 0;
+      }
+    }
     setPhoneLightbox(true);
   };
 
@@ -623,7 +662,11 @@ export default function Home() {
               {/* Ticket sliding out from behind slit */}
               <div
                 className="relative -mt-1 overflow-hidden"
-                onClick={() => ticketReady && setTicketLightbox(true)}
+                onClick={() => {
+                  if (!ticketReady) return;
+                  setTicketClicked(true);
+                  setTicketLightbox(true);
+                }}
                 style={{
                   width: 300,
                   height: ticketVisible ? 320 : 0,
@@ -648,6 +691,14 @@ export default function Home() {
                   />
                 </div>
               </div>
+              {ticketReady && !ticketClicked && (
+                <span
+                  className="text-[#4a5a2a] text-sm mt-2"
+                  style={{ animation: "pulse 2s ease-in-out infinite" }}
+                >
+                  tap to view
+                </span>
+              )}
             </div>
           </div>
 
@@ -656,10 +707,10 @@ export default function Home() {
             className="flex flex-col items-center gap-3 mt-4"
             onClick={handlePhoneClick}
             style={{
-              cursor: phoneBuzzing ? "pointer" : "default",
+              cursor: ticketClicked ? "pointer" : "default",
               animation: phoneBuzzing ? "phoneBuzz 1.5s ease-in-out infinite" : "none",
-              opacity: coinInserted ? 1 : 0,
-              transition: "opacity 0.6s ease",
+              opacity: ticketClicked && !ticketLightbox ? 1 : 0,
+              transition: "opacity 0.8s ease 0.3s",
             }}
           >
             <svg width="120" height="240" viewBox="0 0 120 240">
@@ -682,6 +733,25 @@ export default function Home() {
                   <text x="60" y="52" textAnchor="middle" fill="#fff" opacity="0.4" fontSize="14" fontFamily="sans-serif">9:41</text>
                 </>
               )}
+              {/* Screen on with chat preview after first open */}
+              {!phoneBuzzing && chatStep > 0 && (
+                <>
+                  <rect x="8" y="28" width="104" height="196" rx="3" fill="#0a0a12" />
+                  {/* Time */}
+                  <text x="60" y="52" textAnchor="middle" fill="#fff" opacity="0.4" fontSize="14" fontFamily="sans-serif">9:41</text>
+                  {/* Chat header bar */}
+                  <rect x="8" y="60" width="104" height="1" fill="#fff" opacity="0.08" />
+                  {/* Avatar */}
+                  <circle cx="26" cy="46" r="8" fill="#D5E897" opacity="0.6" />
+                  {/* Name placeholder */}
+                  <rect x="38" y="42" width="40" height="4" rx="2" fill="#fff" opacity="0.25" />
+                  <rect x="38" y="49" width="24" height="3" rx="1.5" fill="#4ade80" opacity="0.3" />
+                  {/* Chat bubble previews */}
+                  <rect x="14" y="70" width="56" height="14" rx="7" fill="#fff" opacity="0.08" />
+                  <rect x="14" y="90" width="72" height="14" rx="7" fill="#fff" opacity="0.06" />
+                  <rect x="14" y="110" width="48" height="14" rx="7" fill="#fff" opacity="0.05" />
+                </>
+              )}
               {/* Dynamic island */}
               <rect x="38" y="12" width="44" height="12" rx="6" fill="#000" />
               <circle cx="68" cy="18" r="3" fill="#1a1a2e" />
@@ -696,12 +766,12 @@ export default function Home() {
               {/* Silent switch */}
               <rect x="0" y="40" width="3" height="6" rx="1.5" fill="#333" />
             </svg>
-            {phoneBuzzing && (
+            {(phoneBuzzing || chatStep > 0) && (
               <span
                 className="text-[#4a5a2a] text-sm whitespace-nowrap"
                 style={{ animation: "pulse 2s ease-in-out infinite" }}
               >
-                tap to check
+                {phoneBuzzing ? "tap to check" : "tap to open"}
               </span>
             )}
           </div>
@@ -850,32 +920,11 @@ export default function Home() {
             </div>
 
             {/* Messages area */}
-            <div className="flex-1 flex flex-col gap-3 px-4 py-4 overflow-y-auto">
-              {/* Friend message */}
-              <div className="flex items-end gap-2">
-                <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>
-                  bf
-                </div>
-                <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "75%" }}>
-                  <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>so do you wanna come or not?</p>
-                </div>
-              </div>
-
-              {/* User "yes" message */}
-              {(chatState === "said-yes" || chatState === "friend-replied") && (
-                <div className="flex justify-end" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
-                  <div className="rounded-2xl rounded-br-sm px-3.5 py-2.5" style={{ background: "#D5E897", maxWidth: "75%" }}>
-                    <p className="text-sm font-medium" style={{ color: "#2a3518", fontFamily: "sans-serif" }}>yes</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Typing indicator */}
-              {chatState === "said-yes" && (
+            <div ref={chatMessagesRef} className="flex-1 flex flex-col gap-2.5 px-4 py-4 overflow-y-auto">
+              {/* Typing → "hi sofi!" */}
+              {chatStep === 0 && (
                 <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
-                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>
-                    bf
-                  </div>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>bf</div>
                   <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
                     <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
                     <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
@@ -883,47 +932,193 @@ export default function Home() {
                   </div>
                 </div>
               )}
-
-              {/* Friend reply */}
-              {chatState === "friend-replied" && (
-                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
-                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>
-                    bf
-                  </div>
+              {chatStep >= 1 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 1 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>bf</div>
                   <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "75%" }}>
-                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>yaaay, see you next Friday!</p>
+                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>hi sofi!</p>
                   </div>
                 </div>
               )}
-            </div>
 
-            {/* Yes / No buttons */}
-            {chatState === "initial" && (
-              <div className="flex justify-center gap-3 px-4 pb-6">
-                <button
-                  onClick={() => setChatState("said-yes")}
-                  className="px-8 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-transform hover:scale-105 active:scale-95"
-                  style={{ background: "#D5E897", color: "#2a3518", fontFamily: "sans-serif" }}
-                >
-                  yes
-                </button>
-                <button
-                  onClick={() => {
-                    setPhoneLightboxClosing(true);
-                    setTimeout(() => {
-                      setPhoneLightbox(false);
-                      setPhoneLightboxClosing(false);
-                      setChatState("said-no");
-                      setBooHooVisible(true);
-                    }, 300);
-                  }}
-                  className="px-8 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-transform hover:scale-105 active:scale-95"
-                  style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontFamily: "sans-serif" }}
-                >
-                  no
-                </button>
-              </div>
-            )}
+              {/* Typing → "I hope you liked my little gift for you!" */}
+              {chatStep === 2 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 3 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 3 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "80%" }}>
+                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>I hope you liked my little gift for you!</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Typing → "So do you wanna go on a date..." */}
+              {chatStep === 4 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 5 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 5 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "85%" }}>
+                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>So do you wanna go on a date with me on your birthday? hehe</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Typing → Photo (text-photo1.jpg) */}
+              {chatStep === 6 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 7 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 7 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl rounded-bl-sm overflow-hidden" style={{ maxWidth: "75%" }}>
+                    <Image src="/album/text-photo1.jpg" alt="Photo" width={220} height={220} className="object-cover" style={{ display: "block" }} unoptimized />
+                  </div>
+                </div>
+              )}
+
+              {/* User reply: "sure!" */}
+              {chatStep >= 8 && chatStep < 20 && (
+                <div className="flex justify-end" style={{ animation: chatStep === 8 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="rounded-2xl rounded-br-sm px-3.5 py-2.5" style={{ background: "#D5E897", maxWidth: "75%" }}>
+                    <p className="text-sm font-medium" style={{ color: "#2a3518", fontFamily: "sans-serif" }}>sure!</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Typing → "yay! heres your itinerary..." */}
+              {chatStep === 8 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 9 && chatStep < 20 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 9 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>bf</div>
+                  <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "85%" }}>
+                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>yay! heres your itinerary, wear your best outfit!</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Typing → Itinerary photo */}
+              {chatStep === 10 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 11 && chatStep < 20 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 11 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div
+                    className="rounded-2xl rounded-bl-sm overflow-hidden cursor-pointer transition-transform hover:scale-[1.02] active:scale-95"
+                    style={{ maxWidth: "75%" }}
+                    onClick={() => setItineraryLightbox(true)}
+                  >
+                    <Image src="/album/itinerary.png" alt="Itinerary" width={200} height={340} className="object-cover" style={{ display: "block" }} unoptimized />
+                  </div>
+                </div>
+              )}
+
+              {/* "nah" flow */}
+              {chatStep >= 20 && (
+                <div className="flex justify-end" style={{ animation: chatStep === 20 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="rounded-2xl rounded-br-sm px-3.5 py-2.5" style={{ background: "#D5E897", maxWidth: "75%" }}>
+                    <p className="text-sm font-medium" style={{ color: "#2a3518", fontFamily: "sans-serif" }}>nah</p>
+                  </div>
+                </div>
+              )}
+              {chatStep === 20 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 21 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 21 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center font-bold" style={{ background: "#D5E897", color: "#2a3518", fontSize: 8 }}>bf</div>
+                  <div className="rounded-2xl rounded-bl-sm px-3.5 py-2.5" style={{ background: "rgba(255,255,255,0.12)", maxWidth: "75%" }}>
+                    <p className="text-white text-sm" style={{ fontFamily: "sans-serif" }}>WHAT WHY?! )):</p>
+                  </div>
+                </div>
+              )}
+              {chatStep === 22 && (
+                <div className="flex items-end gap-2" style={{ animation: "lightboxFadeIn 0.3s ease forwards" }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl px-4 py-3 flex gap-1.5" style={{ background: "rgba(255,255,255,0.12)" }}>
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.2s" }} />
+                    <span className="w-2 h-2 rounded-full bg-white/50" style={{ animation: "typingDot 1.4s ease-in-out infinite 0.4s" }} />
+                  </div>
+                </div>
+              )}
+              {chatStep >= 23 && (
+                <div className="flex items-end gap-2" style={{ animation: chatStep === 23 ? "lightboxFadeIn 0.3s ease forwards" : undefined }}>
+                  <div className="w-6 h-6 rounded-full flex-shrink-0 invisible">bf</div>
+                  <div className="rounded-2xl rounded-bl-sm overflow-hidden" style={{ maxWidth: "75%" }}>
+                    <Image src="/album/text-photo2.jpg" alt="Photo" width={220} height={220} className="object-cover" style={{ display: "block" }} unoptimized />
+                  </div>
+                </div>
+              )}
+
+              {/* sure! / nah buttons */}
+              {chatStep === 7 && (
+                <div className="flex justify-center gap-3 pt-2" style={{ animation: "lightboxFadeIn 0.4s ease forwards" }}>
+                  <button
+                    onClick={() => setChatStep(8)}
+                    className="px-8 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                    style={{ background: "#D5E897", color: "#2a3518", fontFamily: "sans-serif" }}
+                  >
+                    sure!
+                  </button>
+                  <button
+                    onClick={() => setChatStep(20)}
+                    className="px-8 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                    style={{ background: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontFamily: "sans-serif" }}
+                  >
+                    nah
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Home indicator */}
             <div className="flex justify-center pb-2">
@@ -942,69 +1137,82 @@ export default function Home() {
             animation: "booHooFadeIn 0.5s ease forwards",
           }}
         >
-          {/* Broken heart */}
-          <div className="relative" style={{ width: 120, height: 112 }}>
-            {/* Left half */}
-            <svg
-              viewBox="0 0 60 56"
-              className="absolute top-0 left-0"
-              style={{
-                width: 60,
-                height: 56,
-                animation: "heartBreakLeft 1s ease-out 0.3s both",
-              }}
-            >
-              <defs>
-                <clipPath id="leftHeart">
-                  <rect x="0" y="0" width="31" height="56" />
-                </clipPath>
-              </defs>
-              <path
-                d="M30 54 C30 54 2 36 2 17 C2 7 10 0 20 0 C26 0 30 5 30 5 C30 5 34 0 40 0 C50 0 58 7 58 17 C58 36 30 54 30 54Z"
-                fill="#e85a7a"
-                stroke="#d44a6a"
-                strokeWidth="1.5"
-                clipPath="url(#leftHeart)"
-              />
-            </svg>
-            {/* Right half */}
-            <svg
-              viewBox="0 0 60 56"
-              className="absolute top-0 left-0"
-              style={{
-                width: 60,
-                height: 56,
-                animation: "heartBreakRight 1s ease-out 0.3s both",
-              }}
-            >
-              <defs>
-                <clipPath id="rightHeart">
-                  <rect x="29" y="0" width="31" height="56" />
-                </clipPath>
-              </defs>
-              <path
-                d="M30 54 C30 54 2 36 2 17 C2 7 10 0 20 0 C26 0 30 5 30 5 C30 5 34 0 40 0 C50 0 58 7 58 17 C58 36 30 54 30 54Z"
-                fill="#e85a7a"
-                stroke="#d44a6a"
-                strokeWidth="1.5"
-                clipPath="url(#rightHeart)"
-              />
-            </svg>
-          </div>
+          <Image
+            src="/album/sad.gif"
+            alt="Sad"
+            width={180}
+            height={180}
+            unoptimized
+            className="rounded-2xl"
+          />
 
           <p className="text-[#4a5a2a] text-4xl">boo hoo..</p>
 
           <button
             onClick={() => {
               setBooHooVisible(false);
-              setChatState("initial");
-              setPhoneBuzzing(true);
+              setChatStep(7);
             }}
             className="px-8 py-3 rounded-full text-lg cursor-pointer transition-transform hover:scale-105 active:scale-95"
             style={{ background: "#4a5a2a", color: "#D5E897" }}
           >
             try again
           </button>
+        </div>
+      )}
+
+      {/* Itinerary Lightbox (over phone) */}
+      {itineraryLightbox && (
+        <div
+          className="fixed inset-0 flex items-center justify-center"
+          style={{
+            zIndex: 60,
+            backgroundColor: "rgba(0, 0, 0, 0.8)",
+            backdropFilter: "blur(8px)",
+            animation: itineraryLightboxClosing
+              ? "lightboxFadeOut 0.3s ease forwards"
+              : "lightboxFadeIn 0.3s ease forwards",
+          }}
+          onClick={() => {
+            setItineraryLightboxClosing(true);
+            setTimeout(() => {
+              setItineraryLightbox(false);
+              setItineraryLightboxClosing(false);
+            }, 300);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative"
+            style={{
+              animation: itineraryLightboxClosing
+                ? "lightboxZoomOut 0.3s ease forwards"
+                : "lightboxZoomIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
+            }}
+          >
+            <button
+              onClick={() => {
+                setItineraryLightboxClosing(true);
+                setTimeout(() => {
+                  setItineraryLightbox(false);
+                  setItineraryLightboxClosing(false);
+                }, 300);
+              }}
+              className="absolute -top-4 -right-4 w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-xl hover:bg-white/40 transition-colors cursor-pointer"
+              style={{ zIndex: 10 }}
+            >
+              &times;
+            </button>
+            <Image
+              src="/album/itinerary.png"
+              alt="Birthday itinerary"
+              width={500}
+              height={850}
+              className="rounded-2xl drop-shadow-2xl"
+              style={{ maxWidth: "90vw", maxHeight: "90vh", objectFit: "contain" }}
+              unoptimized
+            />
+          </div>
         </div>
       )}
 
@@ -1017,6 +1225,11 @@ export default function Home() {
             setTimeout(() => {
               setTicketLightbox(false);
               setTicketLightboxClosing(false);
+              if (!phoneBuzzing && ticketClicked) {
+                setPhoneBuzzing(true);
+                phoneAudioRef.current = new Audio("/phone.mp3");
+                phoneAudioRef.current.play();
+              }
             }, 300);
           }}
           style={{
@@ -1042,6 +1255,11 @@ export default function Home() {
                 setTimeout(() => {
                   setTicketLightbox(false);
                   setTicketLightboxClosing(false);
+                  if (!phoneBuzzing && ticketClicked) {
+                    setPhoneBuzzing(true);
+                    phoneAudioRef.current = new Audio("/phone.mp3");
+                    phoneAudioRef.current.play();
+                  }
                 }, 300);
               }}
               className="absolute -top-4 -right-4 w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-xl hover:bg-white/40 transition-colors cursor-pointer"
